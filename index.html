@@ -112,7 +112,8 @@
   .prob-fill { height: 100%; border-radius: 999px; background: var(--bar-bl); transition: width .2s ease; }
   .note-inline { margin-top: 10px; font-size: 0.8rem; color: var(--muted); padding: 8px 10px; border-radius: 9px; background: var(--accent-soft); }
   .footnote { margin: 10px 0 0; font-size: 0.78rem; color: var(--muted); }
-  footer { text-align: center; font-size: 0.78rem; color: var(--muted); margin-top: 18px; line-height: 1.5; }
+  footer { text-align: center; font-size: 0.78rem; color: var(--muted); margin-top: 6px; line-height: 1.5; }
+  .usage-line { text-align: center; font-size: 0.8rem; font-weight: 600; color: var(--muted); margin-top: 18px; font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body>
@@ -231,6 +232,7 @@
     <p class="footnote" id="t-blast-note"></p>
   </section>
 
+  <div class="usage-line" id="t-usage" style="display:none"></div>
   <footer id="t-footer"></footer>
 </div>
 
@@ -267,7 +269,8 @@ const I18N = {
     ciPrefix: "רווח 80%",
     hintFol10: "טיפ: הזנת זקיקים 10–13 מ״מ ומינון כולל משפרת את דיוק התחזית.",
     hintNeedCore: "הזן לפחות גיל ומספר זקיקים ≥14 מ״מ (רצוי גם 10–13 מ״מ ו-E2).",
-    footer: "כלי מחקרי ולימודי בלבד — אינו מכשיר רפואי ואינו מכיל נתוני מטופלות. החישוב מתבצע מקומית בדפדפן בלבד.",
+    footer: "כלי מחקרי ולימודי בלבד — אינו מכשיר רפואי. הנתונים הרפואיים אינם נשמרים ואינם נשלחים (החישוב מתבצע מקומית בדפדפן; נספר רק מספר שימושים אנונימי).",
+    usageFmt: function(n) { return "מספר שימושים עד כה: " + n.toLocaleString("en-US"); },
     matSuffix: "% בשלות", fertSuffix: "% הפריה", d3Suffix: "% מ-2PN"
   },
   en: {
@@ -299,7 +302,8 @@ const I18N = {
     ciPrefix: "80% interval",
     hintFol10: "Tip: adding follicles 10–13 mm and total gonadotropin dose improves accuracy.",
     hintNeedCore: "Enter at least age and follicles ≥14 mm (ideally also 10–13 mm and E2).",
-    footer: "For research and educational use only — not a medical device and contains no patient data. Runs locally in your browser.",
+    footer: "For research and educational use only — not a medical device. Medical data is never stored or transmitted (calculations run locally in your browser; only an anonymous usage count is tracked).",
+    usageFmt: function(n) { return "Uses so far: " + n.toLocaleString("en-US"); },
     matSuffix: "% mature", fertSuffix: "% fert.", d3Suffix: "% of 2PN"
   }
 };
@@ -311,6 +315,7 @@ const PRESETS = {
 };
 
 let lang = "he";
+let usageCount = null;
 function el(id) { return document.getElementById(id); }
 
 function numVal(id) {
@@ -544,6 +549,7 @@ function applyLang(newLang) {
     "t-blast-note": t.blastNote, "t-footer": t.footer
   };
   Object.keys(map).forEach(function(id) { el(id).textContent = map[id]; });
+  if (usageCount !== null) { el("t-usage").textContent = t.usageFmt(usageCount); el("t-usage").style.display = "block"; }
   renderPrediction();
 }
 
@@ -574,6 +580,29 @@ document.querySelectorAll("input, select").forEach(function(inp) {
 
 loadPreset(PRESETS.normal);
 applyLang("he");
+(function trackUsage() {
+  try {
+    var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function() { ctrl.abort(); }, 5000) : null;
+    fetch("https://abacus.jasoncameron.dev/hit/bushi76md-ivf-predictor/uses", {
+      method: "GET",
+      cache: "no-store",
+      signal: ctrl ? ctrl.signal : undefined
+    }).then(function(r) {
+      if (timer) clearTimeout(timer);
+      if (!r.ok) return null;
+      return r.json();
+    }).then(function(data) {
+      if (data && typeof data.value === "number" && Number.isFinite(data.value)) {
+        usageCount = data.value;
+        el("t-usage").textContent = I18N[lang].usageFmt(usageCount);
+        el("t-usage").style.display = "block";
+      }
+    }).catch(function() {
+      if (timer) clearTimeout(timer);
+    });
+  } catch (e) {}
+})();
 </script>
 </body>
 </html>
